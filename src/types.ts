@@ -20,8 +20,23 @@ export interface Employee {
   username: string;
   name: string;
   email: string;
+  phoneNumber?: string;
   role: EmployeeRole;
   photoUrl?: string;
+}
+
+export interface AttendanceRecord {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  date: string; // YYYY-MM-DD
+  signInTime: any; // Firestore Timestamp
+  signOutTime: any; // Firestore Timestamp | null
+  signInPhoto: string; // Base64 selfie
+  signOutPhoto: string | null; // Base64 selfie
+  signInLocation?: { lat: number; lng: number };
+  signOutLocation?: { lat: number; lng: number } | null;
+  status: 'present' | 'absent' | 'leave';
 }
 
 export interface Project {
@@ -49,4 +64,14 @@ export interface Plot {
   customerContact?: string;
   updatedBy: string; // Employee ID
   updatedAt: any; // Firestore Timestamp
+}
+
+export interface Notification {
+  id: string;
+  title: string;
+  message: string;
+  type: 'info' | 'success' | 'warning' | 'error';
+  isRead: boolean;
+  createdAt: any;
+  link?: string;
 }

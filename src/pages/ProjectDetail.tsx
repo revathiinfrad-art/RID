@@ -146,6 +146,19 @@ export default function ProjectDetail() {
         ...projectForm,
         updatedAt: serverTimestamp(),
       });
+
+      // Create Notification
+      if (isAdmin) {
+        await addDoc(collection(db, 'notifications'), {
+          title: `Project Updated: ${projectForm.name}`,
+          message: `${employee?.name || 'Administrator'} updated the profile for ${projectForm.name}.`,
+          type: 'info',
+          isRead: false,
+          createdAt: serverTimestamp(),
+          link: `/projects/${id}`
+        });
+      }
+
       setShowEditProjectModal(false);
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `projects/${id}`);
@@ -257,6 +270,18 @@ export default function ProjectDetail() {
       await batch.commit();
       console.log("Batch update successful");
 
+      // Create Notification
+      if (isAdmin) {
+        await addDoc(collection(db, 'notifications'), {
+          title: `Unit ${selectedPlot.plotNumber}: ${status}`,
+          message: `${employee?.name || 'Staff'} changed ${selectedPlot.plotNumber} to ${status} status.`,
+          type: status === PlotStatus.SOLD ? 'success' : status === PlotStatus.RESERVED ? 'warning' : 'info',
+          isRead: false,
+          createdAt: serverTimestamp(),
+          link: `/projects/${id}`
+        });
+      }
+
       setIsSelling(false);
       setIsReserving(false);
       setSaleDetails({ name: '', contact: '' });
@@ -345,6 +370,34 @@ export default function ProjectDetail() {
         </div>
       </div>
 
+      {/* Mobile Only Quick Stats */}
+      <div className="grid grid-cols-2 gap-3 md:hidden">
+        <div 
+          onClick={() => setFilter(PlotStatus.SOLD)}
+          className={`p-4 rounded-xl border transition-all cursor-pointer ${filter === PlotStatus.SOLD ? 'bg-rose-600 border-rose-600' : 'bg-white border-slate-200 shadow-sm'}`}
+        >
+          <div className="flex items-center justify-between mb-1">
+            <span className={`text-[9px] font-bold uppercase tracking-wider ${filter === PlotStatus.SOLD ? 'text-rose-100' : 'text-slate-400'}`}>Sailed Out</span>
+            <div className={`w-1.5 h-1.5 rounded-full ${filter === PlotStatus.SOLD ? 'bg-white' : 'bg-rose-500'}`}></div>
+          </div>
+          <p className={`text-xl font-black ${filter === PlotStatus.SOLD ? 'text-white' : 'text-slate-900'}`}>
+            {plots.filter(p => p.status === PlotStatus.SOLD).length}
+          </p>
+        </div>
+        <div 
+          onClick={() => setFilter(PlotStatus.RESERVED)}
+          className={`p-4 rounded-xl border transition-all cursor-pointer ${filter === PlotStatus.RESERVED ? 'bg-amber-500 border-amber-500' : 'bg-white border-slate-200 shadow-sm'}`}
+        >
+          <div className="flex items-center justify-between mb-1">
+            <span className={`text-[9px] font-bold uppercase tracking-wider ${filter === PlotStatus.RESERVED ? 'text-amber-50' : 'text-slate-400'}`}>On Hold</span>
+            <div className={`w-1.5 h-1.5 rounded-full ${filter === PlotStatus.RESERVED ? 'bg-white' : 'bg-amber-500'}`}></div>
+          </div>
+          <p className={`text-xl font-black ${filter === PlotStatus.RESERVED ? 'text-white' : 'text-slate-900'}`}>
+            {plots.filter(p => p.status === PlotStatus.RESERVED).length}
+          </p>
+        </div>
+      </div>
+
       {project.layoutUrl && (
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
@@ -369,32 +422,41 @@ export default function ProjectDetail() {
       <div className="grid grid-cols-12 gap-6">
         {/* Layout Selection */}
         <section className="col-span-12 lg:col-span-9 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col min-h-[600px]">
-          <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
-            <div className="flex space-x-4">
-              <span className="flex items-center text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                <div className="w-2.5 h-2.5 bg-emerald-500 rounded-full mr-2"></div>Available
-              </span>
-              <span className="flex items-center text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                <div className="w-2.5 h-2.5 bg-rose-500 rounded-full mr-2"></div>Sold
-              </span>
-              <span className="flex items-center text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                <div className="w-2.5 h-2.5 bg-amber-500 rounded-full mr-2"></div>On Hold
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              {['All', PlotStatus.AVAILABLE, PlotStatus.SOLD, PlotStatus.RESERVED].map((f) => (
-                <button
-                  key={`filter-${f}`}
-                  onClick={() => setFilter(f)}
-                  className={`px-3 py-1 rounded text-[10px] font-bold transition-all border ${
-                    filter === f 
-                    ? 'bg-slate-900 text-white border-slate-900' 
-                    : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
-                  {f === 'All' ? 'View: Masterplan Grid' : f}
-                </button>
-              ))}
+          <div className="p-4 border-b border-slate-100 bg-slate-50/50">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div className="flex items-center gap-4 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0 hide-scrollbar">
+                {[
+                  { label: 'All', value: 'All', color: 'bg-slate-500' },
+                  { label: 'Available', value: PlotStatus.AVAILABLE, color: 'bg-emerald-500' },
+                  { label: 'Sold Out', value: PlotStatus.SOLD, color: 'bg-rose-500' },
+                  { label: 'On Hold', value: PlotStatus.RESERVED, color: 'bg-amber-500' }
+                ].map((f) => {
+                  const count = f.value === 'All' 
+                    ? plots.length 
+                    : plots.filter(v => v.status === f.value).length;
+                  
+                  return (
+                    <button
+                      key={`main-filter-${f.value}`}
+                      onClick={() => setFilter(f.value as any)}
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-bold transition-all border whitespace-nowrap ${
+                        filter === f.value 
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
+                        : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className={`w-2 h-2 rounded-full ${f.color}`}></div>
+                      {f.label}
+                      <span className={`px-1.5 py-0.5 rounded-full text-[8px] ${filter === f.value ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-500'}`}>
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="hidden sm:flex items-center text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                Real-time Inventory Monitor
+              </div>
             </div>
           </div>
 
@@ -431,157 +493,165 @@ export default function ProjectDetail() {
 
         {/* Details Aside */}
         <aside className="col-span-12 lg:col-span-3 space-y-6">
-          <AnimatePresence mode="wait">
-            {selectedPlot ? (
-              <motion.div
-                key={`plot-details-${selectedPlot.id}`}
-                initial={{ opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
-                className="bg-white p-5 rounded-xl shadow-sm border border-slate-200"
-              >
-                <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-6">Unit Profile: {selectedPlot.plotNumber}</h3>
-                
-                {actionError && (
-                  <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-[10px] text-rose-600 font-bold flex items-center gap-2">
-                    <Info className="w-3 h-3" /> {actionError}
-                  </div>
-                )}
-
-                <div className="space-y-4">
-                  <div className="flex justify-between border-b border-slate-100 pb-2">
-                    <span className="text-xs text-slate-500 font-medium">Lifecycle Status</span>
-                    <span className={`text-xs font-bold uppercase ${
-                      selectedPlot.status === PlotStatus.AVAILABLE ? 'text-emerald-600' :
-                      selectedPlot.status === PlotStatus.SOLD ? 'text-rose-600' : 'text-amber-600'
-                    }`}>{selectedPlot.status}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-100 pb-2">
-                    <span className="text-xs text-slate-500 font-medium">Mapped Area</span>
-                    <span className="text-xs font-bold text-slate-900">{selectedPlot.size}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-100 pb-2">
-                    <span className="text-xs text-slate-500 font-medium">Structural Aspect</span>
-                    <span className="text-xs font-bold text-slate-900">{selectedPlot.facing}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-100 pb-2">
-                    <span className="text-xs text-slate-500 font-medium">Value Assessment</span>
-                    <span className="text-xs font-bold text-slate-900 font-mono">₹{(selectedPlot.price / 1000).toLocaleString()} K</span>
-                  </div>
-
-                  {selectedPlot.customerName && (
-                    <div className="mt-6 pt-2">
-                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">Ownership Intent</label>
-                      <div className="mt-2 space-y-2">
-                        <div className="text-[10px] text-slate-600 bg-slate-50 p-2 rounded border border-slate-100 flex items-center gap-2">
-                          <User className="w-3 h-3 text-blue-500" /> {selectedPlot.customerName}
-                        </div>
-                        <div className="text-[10px] text-slate-400 bg-slate-50 p-2 rounded border border-slate-100 flex items-center gap-2">
-                          <Phone className="w-3 h-3" /> {selectedPlot.customerContact}
-                        </div>
-                      </div>
+          <div className="space-y-6">
+            <AnimatePresence mode="wait">
+              {selectedPlot ? (
+                <motion.div
+                  key={`plot-details-${selectedPlot.id}`}
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 10 }}
+                  className="bg-white p-5 rounded-xl shadow-sm border border-slate-200"
+                >
+                  <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-6">Unit Profile: {selectedPlot.plotNumber}</h3>
+                  
+                  {actionError && (
+                    <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-[10px] text-rose-600 font-bold flex items-center gap-2">
+                      <Info className="w-3 h-3" /> {actionError}
                     </div>
                   )}
 
-                  <div className="pt-6 space-y-3">
-                    {isSelling || isReserving ? (
-                      <div className="space-y-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
-                        <div className="flex items-center justify-between">
-                          <h4 className="text-[10px] font-bold text-slate-500 uppercase">
-                            {isSelling ? "Sale Finalization" : "Unit Hold / Reservation"}
-                          </h4>
-                          <span className={`${isSelling ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-600'} px-2 py-0.5 rounded text-[9px] font-bold`}>
-                            {isSelling ? "SOLD" : "RESERVED"}
-                          </span>
-                        </div>
-                        <div className="space-y-1">
-                          <label className="text-[10px] font-bold text-slate-400 uppercase">Customer Name</label>
-                          <input 
-                            type="text" 
-                            className="input text-xs py-1.5"
-                            value={saleDetails.name}
-                            onChange={(e) => setSaleDetails({...saleDetails, name: e.target.value})}
-                            placeholder={isSelling ? "Legal Owner Name" : "Reservation Name"}
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="text-[10px] font-bold text-slate-400 uppercase">Contact Number</label>
-                          <input 
-                            type="text" 
-                            className="input text-xs py-1.5"
-                            value={saleDetails.contact}
-                            onChange={(e) => setSaleDetails({...saleDetails, contact: e.target.value})}
-                            placeholder="Phone Reference"
-                          />
-                        </div>
-                        <div className="flex gap-2 pt-1">
-                          <button 
-                            onClick={() => {
-                              setIsSelling(false);
-                              setIsReserving(false);
-                            }}
-                            className="flex-1 px-3 py-2 bg-white border border-slate-200 text-slate-500 rounded text-xs font-bold"
-                          >
-                            Cancel
-                          </button>
-                          <button 
-                            onClick={() => {
-                              if (isSelling && (!saleDetails.name || !saleDetails.contact)) {
-                                alert("Sale requires legal name and contact.");
-                                return;
-                              }
-                              handleUpdateStatus(
-                                isSelling ? PlotStatus.SOLD : PlotStatus.RESERVED, 
-                                saleDetails.name || saleDetails.contact ? saleDetails : null
-                              );
-                            }}
-                            className={`flex-2 px-3 py-2 ${isSelling ? 'bg-rose-600' : 'bg-amber-500'} text-white rounded text-xs font-bold`}
-                          >
-                            {isSelling ? "Finalize Sale" : "Confirm Hold"}
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-2 gap-2">
-                        {selectedPlot.status !== PlotStatus.AVAILABLE && (
-                          <button 
-                            onClick={() => handleUpdateStatus(PlotStatus.AVAILABLE)}
-                            className="col-span-2 bg-slate-100 text-slate-700 py-2.5 rounded-lg text-xs font-bold hover:bg-slate-200 transition-all border border-slate-200"
-                          >
-                            Reset to Available
-                          </button>
-                        )}
-                        
-                        {selectedPlot.status === PlotStatus.AVAILABLE && (
-                          <button 
-                            onClick={() => setIsReserving(true)}
-                            className="w-full bg-amber-500 text-white py-2.5 rounded-lg text-xs font-bold shadow-sm hover:bg-amber-600 transition-all"
-                          >
-                            Place On Hold
-                          </button>
-                        )}
+                  <div className="space-y-4">
+                    <div className="flex justify-between border-b border-slate-100 pb-2">
+                      <span className="text-xs text-slate-500 font-medium">Lifecycle Status</span>
+                      <span className={`text-xs font-bold uppercase ${
+                        selectedPlot.status === PlotStatus.AVAILABLE ? 'text-emerald-600' :
+                        selectedPlot.status === PlotStatus.SOLD ? 'text-rose-600' : 'text-amber-600'
+                      }`}>{selectedPlot.status}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-slate-100 pb-2">
+                      <span className="text-xs text-slate-500 font-medium">Mapped Area</span>
+                      <span className="text-xs font-bold text-slate-900">{selectedPlot.size}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-slate-100 pb-2">
+                      <span className="text-xs text-slate-500 font-medium">Structural Aspect</span>
+                      <span className="text-xs font-bold text-slate-900">{selectedPlot.facing}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-slate-100 pb-2">
+                      <span className="text-xs text-slate-500 font-medium">Value Assessment</span>
+                      <span className="text-xs font-bold text-slate-900 font-mono">₹{(selectedPlot.price / 1000).toLocaleString()} K</span>
+                    </div>
 
-                        {selectedPlot.status !== PlotStatus.SOLD && (
-                          <button 
-                            onClick={() => setIsSelling(true)}
-                            className={`${selectedPlot.status === PlotStatus.AVAILABLE ? 'w-full' : 'col-span-2'} bg-rose-600 text-white py-2.5 rounded-lg text-xs font-bold shadow-sm hover:bg-rose-700 transition-all`}
-                          >
-                            Mark as Sold
-                          </button>
-                        )}
+                    {selectedPlot.customerName && (
+                      <div className="mt-6 pt-2">
+                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">Ownership Intent</label>
+                        <div className="mt-2 space-y-2">
+                          <div className="text-[10px] text-slate-600 bg-slate-50 p-2 rounded border border-slate-100 flex items-center gap-2">
+                            <User className="w-3 h-3 text-blue-500" /> {selectedPlot.customerName}
+                          </div>
+                          <div className="text-[10px] text-slate-400 bg-slate-50 p-2 rounded border border-slate-100 flex items-center gap-2">
+                            <Phone className="w-3 h-3" /> {selectedPlot.customerContact}
+                          </div>
+                        </div>
                       </div>
                     )}
+
+                    <div className="pt-6 space-y-3">
+                      {isSelling || isReserving ? (
+                        <div className="space-y-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-[10px] font-bold text-slate-500 uppercase">
+                              {isSelling ? "Sale Finalization" : "Unit Hold / Reservation"}
+                            </h4>
+                            <span className={`${isSelling ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-600'} px-2 py-0.5 rounded text-[9px] font-bold`}>
+                              {isSelling ? "SOLD" : "RESERVED"}
+                            </span>
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-bold text-slate-400 uppercase">Customer Name</label>
+                            <input 
+                              type="text" 
+                              className="input text-xs py-1.5"
+                              value={saleDetails.name}
+                              onChange={(e) => setSaleDetails({...saleDetails, name: e.target.value})}
+                              placeholder={isSelling ? "Legal Owner Name" : "Reservation Name"}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-bold text-slate-400 uppercase">Contact Number</label>
+                            <input 
+                              type="text" 
+                              className="input text-xs py-1.5"
+                              value={saleDetails.contact}
+                              onChange={(e) => setSaleDetails({...saleDetails, contact: e.target.value})}
+                              placeholder="Phone Reference"
+                            />
+                          </div>
+                          <div className="flex gap-2 pt-1">
+                            <button 
+                              onClick={() => {
+                                setIsSelling(false);
+                                setIsReserving(false);
+                              }}
+                              className="flex-1 px-3 py-2 bg-white border border-slate-200 text-slate-500 rounded text-xs font-bold"
+                            >
+                              Cancel
+                            </button>
+                            <button 
+                              onClick={() => {
+                                if (isSelling && (!saleDetails.name || !saleDetails.contact)) {
+                                  alert("Sale requires legal name and contact.");
+                                  return;
+                                }
+                                handleUpdateStatus(
+                                  isSelling ? PlotStatus.SOLD : PlotStatus.RESERVED, 
+                                  saleDetails.name || saleDetails.contact ? saleDetails : null
+                                );
+                              }}
+                              className={`flex-2 px-3 py-2 ${isSelling ? 'bg-rose-600' : 'bg-amber-500'} text-white rounded text-xs font-bold`}
+                            >
+                              {isSelling ? "Finalize Sale" : "Confirm Hold"}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-2">
+                          {selectedPlot.status !== PlotStatus.AVAILABLE && (
+                            <button 
+                              onClick={() => handleUpdateStatus(PlotStatus.AVAILABLE)}
+                              className="col-span-2 bg-slate-100 text-slate-700 py-2.5 rounded-lg text-xs font-bold hover:bg-slate-200 transition-all border border-slate-200"
+                            >
+                              Reset to Available
+                            </button>
+                          )}
+                          
+                          {selectedPlot.status === PlotStatus.AVAILABLE && (
+                            <button 
+                              onClick={() => setIsReserving(true)}
+                              className="w-full bg-amber-500 text-white py-2.5 rounded-lg text-xs font-bold shadow-sm hover:bg-amber-600 transition-all"
+                            >
+                              Place On Hold
+                            </button>
+                          )}
+
+                          {selectedPlot.status !== PlotStatus.SOLD && (
+                            <button 
+                              onClick={() => setIsSelling(true)}
+                              className={`${selectedPlot.status === PlotStatus.AVAILABLE ? 'w-full' : 'col-span-2'} bg-rose-600 text-white py-2.5 rounded-lg text-xs font-bold shadow-sm hover:bg-rose-700 transition-all`}
+                            >
+                              Mark as Sold
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </motion.div>
-            ) : (
-              <div className="bg-white p-10 rounded-xl border border-dashed border-slate-300 text-center flex flex-col items-center justify-center gap-3">
-                <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center text-slate-300">
-                  <Map className="w-6 h-6" />
-                </div>
-                <p className="text-xs text-slate-400 font-medium italic">Pending Unit Selection</p>
-              </div>
-            )}
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="no-plot-selected"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="bg-white p-10 rounded-xl border border-dashed border-slate-300 text-center flex flex-col items-center justify-center gap-3"
+                >
+                  <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center text-slate-300">
+                    <Map className="w-6 h-6" />
+                  </div>
+                  <p className="text-xs text-slate-400 font-medium italic">Pending Unit Selection</p>
+                </motion.div>
+              )}
+            </AnimatePresence>
             
             <div className="bg-slate-900 p-5 rounded-xl text-white shadow-xl border border-slate-800">
               <p className="text-xs text-blue-300 font-bold mb-1 italic">Operations Protocol</p>
@@ -589,7 +659,7 @@ export default function ProjectDetail() {
                 All status modifications are logged with employee ID. Ensure client verification is complete before initiating transfers.
               </p>
             </div>
-          </AnimatePresence>
+          </div>
         </aside>
       </div>
 

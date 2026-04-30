@@ -264,7 +264,7 @@ export default function Projects() {
                         value={newProject.name}
                         onChange={(e) => setNewProject({...newProject, name: e.target.value})}
                         className="input"
-                        placeholder="e.g. Revathi Meadows Phase II"
+                        placeholder="e.g. RID Meadows Phase II"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-4">

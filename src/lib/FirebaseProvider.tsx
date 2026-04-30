@@ -5,7 +5,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot, Unsubscribe } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { Employee, EmployeeRole } from '../types';
 
@@ -24,43 +24,60 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    let unsubscribeDoc: Unsubscribe | null = null;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
       
+      if (unsubscribeDoc) {
+        unsubscribeDoc();
+        unsubscribeDoc = null;
+      }
+
       if (firebaseUser) {
-        try {
-          const docRef = doc(db, 'employees', firebaseUser.uid);
-          const docSnap = await getDoc(docRef);
-          
+        const docRef = doc(db, 'employees', firebaseUser.uid);
+        
+        unsubscribeDoc = onSnapshot(docRef, async (docSnap) => {
           if (docSnap.exists()) {
             setEmployee({ id: docSnap.id, ...docSnap.data() } as Employee);
           } else {
-            // Check if this is the bootstrap user (owner email)
-            const isOwner = firebaseUser.email === 'revathiinfrad@gmail.com';
+            const isOwnerEmail = firebaseUser.email === 'revathiinfrad@gmail.com';
             
-            const newEmployee: Partial<Employee> = {
-              employeeId: isOwner ? 'ADMIN-001' : 'PENDING',
-              username: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User',
-              name: firebaseUser.displayName || 'Unnamed',
-              email: firebaseUser.email || '',
-              role: isOwner ? EmployeeRole.ADMIN : EmployeeRole.STAFF,
-              photoUrl: firebaseUser.photoURL || undefined,
-            };
+            if (isOwnerEmail) {
+              const newEmployee: Partial<Employee> = {
+                employeeId: 'ADMIN-001',
+                username: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Admin',
+                name: firebaseUser.displayName || 'Primary Admin',
+                email: firebaseUser.email || '',
+                phoneNumber: firebaseUser.phoneNumber || '',
+                role: EmployeeRole.ADMIN,
+                photoUrl: firebaseUser.photoURL || undefined,
+              };
 
-            await setDoc(docRef, newEmployee);
-            setEmployee({ id: firebaseUser.uid, ...newEmployee } as Employee);
+              try {
+                await setDoc(docRef, newEmployee);
+              } catch (err) {
+                console.error("Error auto-creating admin profile:", err);
+              }
+            } else {
+              setEmployee(null);
+            }
           }
-        } catch (error) {
+          setLoading(false);
+        }, (error) => {
           console.error("Error fetching employee profile:", error);
-          handleFirestoreError(error, OperationType.GET, `employees/${firebaseUser.uid}`);
-        }
+          setLoading(false);
+        });
       } else {
         setEmployee(null);
+        setLoading(false);
       }
-      setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribeAuth();
+      if (unsubscribeDoc) unsubscribeDoc();
+    };
   }, []);
 
   const value = {
@@ -72,7 +89,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <FirebaseContext.Provider value={value}>
-      {!loading && children}
+      {children}
     </FirebaseContext.Provider>
   );
 }

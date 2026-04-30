@@ -22,6 +22,7 @@ export const COLORS = {
   }
 };
 
-export const BRAND_NAME = "Revathi Infra Developers";
+export const BRAND_NAME = "RID Portal";
+export const FULL_COMPANY_NAME = "Revathi Infra Developers";
 
 export const PLOT_FACINGS = ["East", "West", "North", "South", "NE", "NW", "SE", "SW"];

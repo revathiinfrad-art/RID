@@ -39,10 +39,10 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      // Prioritize email check to skip document reads
       return isSignedIn() && (
         request.auth.token.email == 'revathiinfrad@gmail.com' ||
-        (exists(/databases/$(database)/documents/employees/$(request.auth.uid)) && getEmployee(request.auth.uid).role == 'admin')
+        (exists(/databases/$(database)/documents/employees/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.role == 'admin')
       );
     }
 
@@ -72,6 +72,26 @@ service cloud.firestore {
         && data.plotNumber is string && data.plotNumber.size() <= 64
         && data.status in ['Available', 'Sold', 'Reserved']
         && (data.status != 'Sold' || (data.keys().hasAll(['customerName', 'customerContact'])));
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['title', 'message', 'type', 'isRead', 'createdAt'])
+        && data.title is string && data.title.size() <= 200
+        && data.message is string && data.message.size() <= 2000
+        && data.type in ['info', 'success', 'warning', 'error']
+        && data.isRead is bool
+        && (data.createdAt == request.time || data.createdAt is timestamp);
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['employeeId', 'employeeName', 'date', 'signInTime', 'signInPhoto', 'status'])
+        && data.employeeId is string && data.employeeId.size() <= 128
+        && data.employeeName is string && data.employeeName.size() <= 128
+        && data.date is string && data.date.size() == 10
+        && data.signInPhoto is string && data.signInPhoto.size() < 1000000
+        && (data.signInLocation == null || (data.signInLocation.lat is number && data.signInLocation.lng is number))
+        && data.status in ['present', 'absent', 'leave']
+        && (data.signInTime == request.time || data.signInTime is timestamp);
     }
 
     // --- Collections ---
@@ -105,6 +125,38 @@ service cloud.firestore {
         ) && incoming().updatedAt == request.time;
         allow delete: if isAdmin();
       }
+    }
+
+    // Notifications
+    match /notifications/{notifId} {
+      allow get, list: if isEmployee();
+      allow create: if isAdmin() && isValidId(notifId) && isValidNotification(incoming());
+      allow update: if isEmployee() && (
+        isAdmin() || 
+        (incoming().diff(existing()).affectedKeys().hasOnly(['isRead']))
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Attendance
+    match /attendance/{atId} {
+      allow get: if isSignedIn() && (resource.data.employeeId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.employeeId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && incoming().employeeId == request.auth.uid && isValidAttendance(incoming());
+      allow update: if isSignedIn() && (existing().employeeId == request.auth.uid || isAdmin()) 
+        && incoming().diff(existing()).affectedKeys().hasOnly(['signOutTime', 'signOutPhoto', 'signOutLocation', 'status'])
+        && (incoming().signOutTime == request.time || isAdmin())
+        && (incoming().signOutPhoto is string && incoming().signOutPhoto.size() < 1000000)
+        && (incoming().signOutLocation == null || (incoming().signOutLocation.lat is number && incoming().signOutLocation.lng is number));
+      allow delete: if isAdmin();
+    }
+
+    // OTPs (Allowing client-side logic from server if Admin SDK fails)
+    match /otps/{otpId} {
+      allow create: if true;
+      allow get: if true;
+      allow list: if true;
+      allow delete: if true;
     }
   }
 }

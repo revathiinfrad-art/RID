@@ -32,16 +32,21 @@ export default function Employees() {
     return () => unsubscribe();
   }, []);
 
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [errorId, setErrorId] = useState<string | null>(null);
+
   const handleToggleRole = async (emp: Employee) => {
     if (!isAdmin) return;
     try {
       const newRole = emp.role === EmployeeRole.ADMIN ? EmployeeRole.STAFF : EmployeeRole.ADMIN;
       if (emp.email === 'revathiinfrad@gmail.com') {
-         alert("Cannot change role of primary admin.");
+         setErrorId(emp.id);
+         setTimeout(() => setErrorId(null), 3000);
          return;
       }
       await updateDoc(doc(db, 'employees', emp.id), {
-        role: newRole
+        role: newRole,
+        updatedAt: new Date()
       });
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `employees/${emp.id}`);
@@ -51,14 +56,22 @@ export default function Employees() {
   const handleDeleteEmployee = async (id: string, email: string) => {
     if (!isAdmin) return;
     if (email === 'revathiinfrad@gmail.com') {
-        alert("Cannot delete primary admin.");
+        setErrorId(id);
+        setTimeout(() => setErrorId(null), 3000);
         return;
     }
-    if (!confirm("Are you sure you want to remove this employee access?")) return;
+    
+    if (deletingId !== id) {
+      setDeletingId(id);
+      return;
+    }
+
     try {
       await deleteDoc(doc(db, 'employees', id));
+      setDeletingId(null);
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `employees/${id}`);
+      setDeletingId(null);
     }
   };
 
@@ -102,9 +115,19 @@ export default function Employees() {
                     )}
                     <div>
                       <p className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors">{emp.name || emp.username}</p>
-                      <div className="flex items-center gap-1.5 text-[10px] text-slate-400 font-medium">
-                        <Mail className="w-3 h-3" />
-                        {emp.email}
+                      <div className="flex flex-col gap-1 mt-1">
+                        {emp.email && (
+                          <div className="flex items-center gap-1.5 text-[10px] text-slate-400 font-medium">
+                            <Mail className="w-3 h-3" />
+                            {emp.email}
+                          </div>
+                        )}
+                        {emp.phoneNumber && (
+                          <div className="flex items-center gap-1.5 text-[10px] text-slate-400 font-medium">
+                            <Phone className="w-3 h-3" />
+                            {emp.phoneNumber}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -140,11 +163,26 @@ export default function Employees() {
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
                       <button 
-                        onClick={() => handleDeleteEmployee(emp.id, emp.email)}
-                        className="p-2 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-colors"
-                        title="Revoke Permission"
+                        onClick={() => handleDeleteEmployee(emp.id, emp.email || emp.phoneNumber || '')}
+                        className={`p-2 rounded-lg transition-all duration-200 ${
+                          deletingId === emp.id 
+                            ? 'bg-rose-600 text-white shadow-lg ring-2 ring-rose-600/20 px-3' 
+                            : errorId === emp.id
+                              ? 'bg-amber-100 text-amber-600 cursor-not-allowed'
+                              : 'hover:bg-rose-50 text-slate-400 hover:text-rose-600'
+                        }`}
+                        title={deletingId === emp.id ? "Confirm Revoke" : "Revoke Permission"}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        {deletingId === emp.id ? (
+                          <div className="flex items-center gap-2">
+                             <Trash2 className="w-3.5 h-3.5" />
+                             <span className="text-[10px] font-black uppercase tracking-wider">Confirm Revoke</span>
+                          </div>
+                        ) : errorId === emp.id ? (
+                          <Shield className="w-3.5 h-3.5" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
                       </button>
                     </div>
                   )}

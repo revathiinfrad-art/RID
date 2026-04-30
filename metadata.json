@@ -1,6 +1,6 @@
 {
-  "name": "Revathi Infra Portal",
+  "name": "RID",
   "description": "Professional employee management portal for Revathi Infra Developers. Manage projects, layouts, and plot availability in real-time.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["camera", "geolocation"],
   "majorCapabilities": []
 }

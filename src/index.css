@@ -4,11 +4,12 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-brand-bg: #A0BCC2;
 }
 
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900;
+    @apply bg-[var(--color-brand-bg)] text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900;
   }
 }
 
@@ -50,4 +51,12 @@
 
 .markdown-body {
   @apply text-slate-600 leading-relaxed text-sm;
+}
+
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
 }

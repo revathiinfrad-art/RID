@@ -47,6 +47,62 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["projectId", "plotNumber", "status"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "System and user notifications.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["info", "success", "warning", "error"] },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "link": { "type": "string" }
+      },
+      "required": ["title", "message", "type", "isRead", "createdAt"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Employee clock-in and clock-out records with verification photos.",
+      "type": "object",
+      "properties": {
+        "employeeId": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "date": { "type": "string", "description": "YYYY-MM-DD" },
+        "signInTime": { "type": "string", "format": "date-time" },
+        "signOutTime": { "type": "string", "format": "date-time" },
+        "signInPhoto": { "type": "string", "description": "Base64 encoded selfie" },
+        "signOutPhoto": { "type": "string", "description": "Base64 encoded selfie" },
+        "signInLocation": { 
+          "type": "object", 
+          "properties": { 
+            "lat": { "type": "number" }, 
+            "lng": { "type": "number" } 
+          } 
+        },
+        "signOutLocation": { 
+          "type": "object", 
+          "properties": { 
+            "lat": { "type": "number" }, 
+            "lng": { "type": "number" } 
+          } 
+        },
+        "status": { "type": "string", "enum": ["present", "absent", "leave"] }
+      },
+      "required": ["employeeId", "employeeName", "date", "signInTime", "signInPhoto", "status"]
+    },
+    "OTP": {
+      "title": "One-Time Password",
+      "description": "Temporary security codes for identity verification.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "otp": { "type": "string" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "otp", "expiresAt", "createdAt"]
     }
   },
   "firestore": {
@@ -61,6 +117,18 @@
     "projects/{projectId}/plots": {
       "schema": "Plot",
       "description": "Plots associated with a specific project"
+    },
+    "notifications": {
+      "schema": "Notification",
+      "description": "System and user notifications"
+    },
+    "attendance": {
+      "schema": "Attendance",
+      "description": "Daily attendance logs for employees"
+    },
+    "otps": {
+      "schema": "OTP",
+      "description": "Security codes for password resets"
     }
   }
 }
